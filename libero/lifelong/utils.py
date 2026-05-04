@@ -9,7 +9,6 @@ import robomimic.utils.tensor_utils as TensorUtils
 import torch
 import torch.nn as nn
 from hydra.utils import to_absolute_path
-from thop import profile
 from torch.utils.data import DataLoader
 from transformers import AutoModel, AutoTokenizer, logging
 
@@ -95,6 +94,8 @@ def confidence_interval(p, n):
 
 
 def compute_flops(algo, dataset, cfg):
+    from thop import profile  # optional dependency, see extra_requirements.txt
+
     model = copy.deepcopy(algo.policy)
     tmp_loader = DataLoader(dataset, batch_size=1, num_workers=0, shuffle=True)
     data = next(iter(tmp_loader))

@@ -1,2 +1,6 @@
- wand
- scikit-image
+# Optional extras used by libero.libero.envs.env_wrapper for image-corruption
+# perturbations. wand requires libmagickwand-dev to be installed at the system
+# level; both imports are lazy so the rest of the package works without these.
+wand
+scikit-image
+thop

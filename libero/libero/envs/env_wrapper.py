@@ -12,20 +12,65 @@ import time
 from io import BytesIO
 import cv2
 import ctypes
-from wand.api import library as wandlibrary
-from wand.image import Image as WandImage
-from skimage.filters import gaussian
-from scipy.ndimage import zoom as scizoom
 
-# Tell Python about the C method
-wandlibrary.MagickMotionBlurImage.argtypes = (ctypes.c_void_p,  # wand
-                                              ctypes.c_double,  # radius
-                                              ctypes.c_double,  # sigma
-                                              ctypes.c_double)  # angle
 
-class MotionImage(WandImage):
-    def motion_blur(self, radius=0.0, sigma=0.0, angle=0.0):
-        wandlibrary.MagickMotionBlurImage(self.wand, radius, sigma, angle)
+# wand and skimage are only required for the image-corruption perturbations
+# below; importing them lazily lets the rest of the package work without the
+# system-level libmagickwand-dev dependency.
+_WAND_INITIALIZED = False
+WandImage = None  # populated lazily
+wandlibrary = None
+
+
+def _init_wand():
+    global _WAND_INITIALIZED, WandImage, wandlibrary
+    if _WAND_INITIALIZED:
+        return
+    from wand.api import library as _wandlibrary
+    from wand.image import Image as _WandImage
+
+    _wandlibrary.MagickMotionBlurImage.argtypes = (
+        ctypes.c_void_p,
+        ctypes.c_double,
+        ctypes.c_double,
+        ctypes.c_double,
+    )
+    WandImage = _WandImage
+    wandlibrary = _wandlibrary
+    _WAND_INITIALIZED = True
+
+
+def _gaussian(*args, **kwargs):
+    from skimage.filters import gaussian as _g
+    return _g(*args, **kwargs)
+
+
+def _scizoom(*args, **kwargs):
+    from scipy.ndimage import zoom as _z
+    return _z(*args, **kwargs)
+
+
+class _MotionImageMeta:
+    """Lazy proxy that returns a wand-backed MotionImage subclass on demand."""
+
+    _cached = None
+
+    def __call__(self, *args, **kwargs):
+        if self._cached is None:
+            _init_wand()
+
+            class MotionImage(WandImage):
+                def motion_blur(self, radius=0.0, sigma=0.0, angle=0.0):
+                    wandlibrary.MagickMotionBlurImage(
+                        self.wand, radius, sigma, angle
+                    )
+
+            self._cached = MotionImage
+        return self._cached(*args, **kwargs)
+
+
+MotionImage = _MotionImageMeta()
+
 
 def motion_blur(x, severity=1):
     # c = [(10, 3), (15, 5), (15, 8), (15, 12), (20, 15)][severity - 1]
@@ -49,7 +94,7 @@ def motion_blur(x, severity=1):
 
     x.motion_blur(radius=c[0], sigma=c[1], angle=np.random.uniform(-45, 45))
 
-    x = cv2.imdecode(np.fromstring(x.make_blob(), np.uint8),
+    x = cv2.imdecode(np.frombuffer(x.make_blob(), np.uint8),
                     cv2.IMREAD_UNCHANGED)
 
     if x.shape != (224, 224):
@@ -60,7 +105,7 @@ def motion_blur(x, severity=1):
 def gaussian_blur(x, severity=1):
     c = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10][severity - 1]
 
-    x = gaussian(np.array(x) / 255., sigma=c, channel_axis=-1)
+    x = _gaussian(np.array(x) / 255., sigma=c, channel_axis=-1)
     return np.clip(x, 0, 1) * 255
 
 def clipped_zoom(img, zoom_factor):
@@ -69,7 +114,7 @@ def clipped_zoom(img, zoom_factor):
     ch = int(np.ceil(h / float(zoom_factor)))
 
     top = (h - ch) // 2
-    img = scizoom(img[top:top + ch, top:top + ch], (zoom_factor, zoom_factor, 1), order=1)
+    img = _scizoom(img[top:top + ch, top:top + ch], (zoom_factor, zoom_factor, 1), order=1)
     # trim off any extra pixels
     trim_top = (img.shape[0] - h) // 2
 
@@ -102,7 +147,7 @@ def plasma_fractal(mapsize=256, wibbledecay=3):
     'mapsize' must be a power of two.
     """
     assert (mapsize & (mapsize - 1) == 0)
-    maparray = np.empty((mapsize, mapsize), dtype=np.float_)
+    maparray = np.empty((mapsize, mapsize), dtype=np.float64)
     maparray[0, 0] = 0
     stepsize = mapsize
     wibble = 100
@@ -158,7 +203,7 @@ def glass_blur(x, severity=1):
     # c = [(0.7, 1, 2), (0.9, 2, 1), (1, 2, 3), (1.1, 3, 2), (1.5, 4, 2)][severity - 1]
     c = [(0.5, 1, 3), (0.7, 1, 3), (0.9, 2, 3), (1.0, 2, 2), (1.1, 3, 2), (1.3, 3, 2), (1.5, 4, 2), (1.8, 4, 2), (2.2, 5, 1), (2.5, 5, 1)][severity - 1]
 
-    x = np.uint8(gaussian(np.array(x) / 255., sigma=c[0], channel_axis=-1) * 255)
+    x = np.uint8(_gaussian(np.array(x) / 255., sigma=c[0], channel_axis=-1) * 255)
 
     height_x, weight_x = x.shape[0], x.shape[1]
 
@@ -171,7 +216,7 @@ def glass_blur(x, severity=1):
                 # swap
                 x[h, w], x[h_prime, w_prime] = x[h_prime, w_prime], x[h, w]
 
-    return np.clip(gaussian(x / 255., sigma=c[0], channel_axis=-1), 0, 1) * 255
+    return np.clip(_gaussian(x / 255., sigma=c[0], channel_axis=-1), 0, 1) * 255
 
 class ControlEnv:
     def __init__(

@@ -4,7 +4,12 @@ import torch.nn as nn
 import torch.nn.functional as F
 import torchvision
 
-from robomimic.models.base_nets import CropRandomizer
+# robomimic 0.3 moved CropRandomizer from base_nets to obs_core; keep a fallback
+# so this works against both 0.2.x and 0.3.x.
+try:
+    from robomimic.models.obs_core import CropRandomizer
+except ImportError:  # robomimic <0.3
+    from robomimic.models.base_nets import CropRandomizer
 
 
 class IdentityAug(nn.Module):

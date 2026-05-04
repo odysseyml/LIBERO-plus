@@ -53,16 +53,21 @@ Here are the default paths for the configuration files: `/root/.libero/config.ya
 
 Then install our new LIBERO repository
 ```bash
-# Install the new LIBERO package
+# Install the new LIBERO package (Python >= 3.10)
 pip install -e .
 
-# New dependencies installed on top of LIBERO
-apt install libexpat1
-apt install libfontconfig1-dev
-apt install libpython3-stdlib
-apt-get install libmagickwand-dev
-pip install -r extra_requirements.txt
+# Optional extras (image-corruption perturbations, FLOP profiling).
+# wand requires the system ImageMagick development headers.
+apt-get install -y libexpat1 libfontconfig1-dev libpython3-stdlib \
+    libmagickwand-dev libegl1 libgl1 libosmesa6
+pip install -e ".[extras]"
 ```
+
+The package can also be vendored as a subpackage of a larger project (e.g.
+`odyssey/experimental/gueraf`) - importing `libero` no longer prompts via
+`input()`, so it can be loaded headlessly in CI or larger applications.
+Override paths by editing `~/.libero/config.yaml` or by setting
+`LIBERO_CONFIG_PATH=/path/to/dir` before importing.
 
 Please download our assets from [LIBERO-plus](https://huggingface.co/datasets/Sylvest/LIBERO-plus/tree/main), including hundreds of new objects, textures, and other required assets. Please unzip the `assets.zip` file to `/LIBERO-plus/libero/libero` path. You can also find the [RLDS training dataset](https://huggingface.co/datasets/Sylvest/libero_plus_rlds/tree/main) mentioned in our paper and the [OpenVLA-OFT weights after mix-SFT](https://huggingface.co/Sylvest/openvla-7b-oft-finetuned-libero-plus-mixdata/tree/main) on this dataset. We also provide [LEROBOT training dataset](https://huggingface.co/datasets/Sylvest/libero_plus_lerobot) and [training dataset for each suite](https://huggingface.co/datasets/Sylvest/libero_plus_data_4suite/tree/main).
 

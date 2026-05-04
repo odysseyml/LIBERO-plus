@@ -1,16 +1,47 @@
- hydra-core==1.2.0
- numpy==1.22.4 
- wandb==0.13.1 
- easydict==1.9 
- transformers==4.21.1
- opencv-python==4.6.0.66 
- robomimic==0.2.0 
- einops==0.4.1
- thop==0.1.1-2209072238
- robosuite==1.4.0
- bddl==1.0.1
- future==0.18.2 
- matplotlib==3.5.3 
- cloudpickle==2.1.0
- gym==0.25.2
- usd-core>=25.5
+# Core LIBERO-plus runtime dependencies.
+# Constraints are intentionally loose so this package can coexist as a
+# subpackage of larger projects (e.g. odyssey/experimental/gueraf).
+#
+# Notes on the few hard pins below:
+# * robosuite is pinned to the 1.4.x line because LIBERO uses APIs
+#   (SingleArmEnv, load_controller_config, etc.) that were restructured in
+#   robosuite 1.5+.
+# * bddl is pinned to <2 because the 3.x line is part of the BEHAVIOR
+#   project and is not API-compatible with LIBERO's PDDL parser usage.
+# * gym is pinned to <0.27 because newer gym/gymnasium changed Env/Space
+#   imports that this package's vector-env code relies on.
+
+# core scientific stack
+numpy>=1.24
+scipy>=1.10
+matplotlib>=3.6
+opencv-python>=4.7
+Pillow>=9.0
+h5py>=3.7
+imageio>=2.25
+einops>=0.6
+
+# config / experiment management
+hydra-core>=1.3
+omegaconf>=2.3
+easydict>=1.10
+PyYAML>=6.0
+cloudpickle>=2.2
+tqdm>=4.65
+termcolor>=2.0
+wandb>=0.16
+
+# ML stack
+torch>=2.0
+torchvision>=0.15
+transformers>=4.30
+
+# robotics / simulation
+mujoco>=2.3
+robosuite>=1.4.1,<1.5
+robomimic>=0.2.0
+bddl>=1.0.1,<2
+gym>=0.25,<0.27
+# Required transitively by bddl 1.0.x (which still imports `future.utils`).
+# Safe to drop once the bddl pin is bumped past the future-using releases.
+future>=0.18
